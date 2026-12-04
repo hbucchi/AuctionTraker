@@ -78,7 +78,7 @@ def _bedrooms(product: dict) -> int | None:
     return parse_bedrooms(product.get("shortDesc"))
 
 
-def offer_to_listing(o: dict[str, Any], links: dict[str, str], category: str) -> Listing:
+def offer_to_listing(o: dict[str, Any], links: dict[str, str], category: str, source: str = "superbid") -> Listing:
     oid = str(o["id"])
     product = o.get("product") or {}
     auction = o.get("auction") or {}
@@ -125,7 +125,7 @@ def offer_to_listing(o: dict[str, Any], links: dict[str, str], category: str) ->
         debts = debts_on_buyer(desc_text)
         debts_source = "descrição do anúncio" if debts is not None else None
     return Listing(
-        source="superbid",
+        source=source,
         source_id=oid,
         url=links.get(oid, f"https://exchange.superbid.net/oferta/{oid}"),
         # Superbid's own data has "¿" where a dash was lost to an encoding bug on their side
@@ -151,6 +151,7 @@ def offer_to_listing(o: dict[str, Any], links: dict[str, str], category: str) ->
         image_url=product.get("thumbnailUrl"),
         bids_count=o.get("totalBids"),
         extra={
+            "canonical_lot": f"superbid:{oid}",
             "auction": clean(auction.get("desc")),
             "auctioneer": clean(auction.get("auctioneer")),
             "occupancy": _template_value(product, "situacao"),
@@ -160,12 +161,19 @@ def offer_to_listing(o: dict[str, Any], links: dict[str, str], category: str) ->
     )
 
 
+OFFER_QUERY_URL = "https://offer-query.superbid.net/offers/"
+CATEGORY_PRODUCT_TYPE_ID = {
+    "imoveis": 13,
+}
+
+
 class SuperbidScraper(BaseScraper):
     name = "superbid"
     base_url = BASE
     expected_min_listings = 300
     page_size = 60
     max_pages = 60
+    store_id: int | None = None
 
     def __init__(self, max_pages: int | None = None, categories: list[str] | None = None):
         super().__init__(max_pages)
@@ -174,22 +182,34 @@ class SuperbidScraper(BaseScraper):
     def scrape(self) -> Iterator[Listing]:
         for slug in self.categories:
             cat = CATEGORIES.get(slug, "outros")
+            ptype_id = CATEGORY_PRODUCT_TYPE_ID.get(slug)
+            flt_parts = [f"product.productType.id:{ptype_id}" if ptype_id else f"product.productType.description:{slug}", "statusId:1"]
+            if self.store_id is not None:
+                flt_parts.append(f"stores.id:{self.store_id}")
+            flt = ";".join(flt_parts)
+
             total = None
             for page in range(1, self.max_pages + 1):
                 r = self.get(
-                    f"{BASE}/categorias/{slug}",
-                    # A unique sort key is essential: the default (relevance) order
-                    # reshuffles between requests and silently skips ~15% of offers.
-                    params={"pageNumber": page, "pageSize": self.page_size, "orderBy": "id:asc"},
+                    OFFER_QUERY_URL,
+                    params={
+                        "portalId": 2,
+                        "filter": flt,
+                        "orderBy": "id:desc",
+                        "pageNumber": page,
+                        "pageSize": self.page_size,
+                    },
                 )
-                t, offers, links = extract_offers(r.text)
+                data = r.json()
+                t = data.get("total")
+                offers = data.get("offers") or []
                 if total is None:
                     total = t
                     self.reported_total = (self.reported_total or 0) + (t or 0)
-                    self.log.info("%s: site reports %s offers", slug, total)
+                    self.log.info("%s: API reports %s active offers", slug, total)
                 if not offers:
                     break
                 for o in offers:
-                    yield offer_to_listing(o, links, cat)
+                    yield offer_to_listing(o, {}, cat, source=self.name)
                 if total is not None and page * self.page_size >= total:
                     break

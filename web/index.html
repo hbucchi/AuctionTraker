@@ -580,6 +580,7 @@ body::before { background: var(--bg); }
 .fig-k { font: 700 10.5px/1.2 var(--font-body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 2px; }
 .fig-v { font: 600 15px/1.2 var(--font-body); font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fig-v.price { font: 700 24px/1.1 var(--font-display); font-variant-numeric: lining-nums tabular-nums; }
+.fig-v.good { color: var(--good); } .fig-v.warn { color: var(--warn); } .fig-v.bad { color: var(--bad); }
 .fig-s { font-size: 12px; color: var(--muted); }
 .fig-s.good { color: var(--good); } .fig-s.warn { color: var(--warn); } .fig-s.bad { color: var(--bad); }
 .fig .rbar { width: 100%; margin-top: 4px; }
@@ -688,6 +689,36 @@ nav.sections .tab[aria-selected="true"] { border-bottom-color: var(--crimson); }
 .lot:hover { border-color: #c4c4bf; }
 .lot.open { border-color: #c4c4bf; box-shadow: inset 0 3px 0 var(--crimson); }
 .lot-row { padding: 22px 0 20px; }
+
+/* evident, button-first filter panel */
+.filters {
+  background: var(--surface); border: 1px solid var(--card-line); border-radius: 6px;
+  padding: 12px 14px; box-shadow: 0 2px 8px rgba(0, 0, 0, .05);
+}
+.filters summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 10px 12px; border: 1px solid #c7c7c7; border-radius: 5px;
+  background: var(--bg); color: var(--ink); font: 700 13px/1.2 var(--font-body);
+  letter-spacing: .04em; text-transform: uppercase; cursor: pointer;
+  transition: border-color .15s, background .15s;
+}
+.filters summary:hover { border-color: var(--ink); background: #eaeae6; }
+.filters summary:focus-visible { outline: 2px solid var(--crimson); outline-offset: 2px; }
+.filters summary .sum-l { display: inline-flex; align-items: center; gap: 8px; }
+.filters summary .sum-chev { transition: transform .15s; }
+.filters[open] summary .sum-chev { transform: rotate(180deg); }
+.filters[open] summary { margin-bottom: 14px; }
+.filter-body { padding: 2px 2px 4px; gap: 16px; }
+.chip-toggle { cursor: pointer; }
+.chip-toggle span {
+  border-radius: 6px; border: 1px solid #bdbdb8; background: var(--surface);
+  padding: 6px 11px; font-weight: 500; box-shadow: 0 1px 1px rgba(0, 0, 0, .05);
+  transition: border-color .12s, background .12s, transform .08s;
+}
+.chip-toggle:hover span { border-color: var(--ink); background: var(--bg); }
+.chip-toggle:active span { transform: translateY(1px); }
+.chip-toggle input:checked + span { background: var(--ink); border-color: var(--ink); color: #fff; box-shadow: none; }
+.filters-toggle-btn { display: inline-flex; align-items: center; gap: 6px; }
 .ficha { margin: 0 -24px; padding: 22px 24px 28px; background: #fafaf8; border-top: 1px solid var(--card-line); border-radius: 0 0 4px 4px; }
 @media (min-width: 761px) { .lot-row.has-img + .ficha { padding-left: 248px; } }
 @media (max-width: 760px) {
@@ -735,15 +766,19 @@ nav.sections .tab[aria-selected="true"] { border-bottom-color: var(--crimson); }
 
 <div class="page" id="lotsView" hidden>
   <details class="filters" id="filters" open>
-    <summary>Filtros <span class="count" id="activeCount"></span></summary>
+    <summary>
+      <span class="sum-l"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" stroke-linecap="round"/></svg>Filtros <span class="count" id="activeCount"></span></span>
+      <svg class="sum-chev" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </summary>
     <div class="filter-body">
       <div class="field">
         <label for="q">Buscar</label>
         <input class="input" id="q" type="search" placeholder="bairro, cidade, rua, comitente…" autocomplete="off">
       </div>
       <div class="field">
-        <span class="label">Site</span>
-        <div class="chips" id="srcChips"></div>
+        <label for="srcSearch">Leiloeiro / Site <span class="count" id="srcCount"></span></label>
+        <input class="input" id="srcSearch" type="search" placeholder="Filtrar leiloeiro…" autocomplete="off" style="margin-bottom:6px">
+        <div class="chips" id="srcChips" style="max-height:200px;overflow-y:auto;padding-right:4px"></div>
       </div>
       <div class="field">
         <span class="label">Categoria</span>
@@ -782,8 +817,8 @@ nav.sections .tab[aria-selected="true"] { border-bottom-color: var(--crimson); }
       <label class="check"><input type="checkbox" id="hideEnded" checked> Ocultar encerrados</label>
       <label class="check"><input type="checkbox" id="onlyReview"> Só imóveis em análise</label>
       <div class="row2">
-        <button class="link-btn" id="reset" type="button">Limpar filtros</button>
-        <button class="link-btn" id="saveAsStrategy" type="button" style="justify-self:end">Salvar como estratégia</button>
+        <button class="btn btn-sm" id="reset" type="button">Limpar filtros</button>
+        <button class="btn btn-primary btn-sm" id="saveAsStrategy" type="button">Salvar estratégia</button>
       </div>
     </div>
   </details>
@@ -792,6 +827,10 @@ nav.sections .tab[aria-selected="true"] { border-bottom-color: var(--crimson); }
     <div class="banner" id="stBanner" hidden></div>
     <p class="estimate-note">Valor, ROE e chance de lucro são <b>estimativas</b> de um modelo com dados públicos, não laudos nem recomendação de investimento. Abra a ficha (▾) para ver custos e premissas.</p>
     <div class="toolbar">
+      <button class="btn btn-sm filters-toggle-btn" id="toggleFiltersBtn" type="button" aria-controls="filters" aria-expanded="true">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" stroke-linecap="round"/></svg>
+        Filtros
+      </button>
       <span class="result-count" id="resultCount"></span>
       <span class="spacer"></span>
       <div class="seg" role="radiogroup" aria-label="Visualização">
@@ -830,7 +869,7 @@ nav.sections .tab[aria-selected="true"] { border-bottom-color: var(--crimson); }
 
 <aside class="lf" id="legend" hidden>
   <div class="lf-panel" id="legendPanel" role="dialog" aria-labelledby="lfTitle" hidden>
-    <div class="lf-head"><h2 id="lfTitle">Como ler as barras</h2><button class="lf-x" id="legendClose" type="button" aria-label="Fechar legenda">×</button></div>
+    <div class="lf-head"><h2 id="lfTitle">Como ler a avaliação</h2><button class="lf-x" id="legendClose" type="button" aria-label="Fechar legenda">×</button></div>
     <section>
       <h3>Valor estimado do imóvel</h3>
       <div class="lf-demo" aria-hidden="true">
@@ -848,34 +887,23 @@ nav.sections .tab[aria-selected="true"] { border-bottom-color: var(--crimson); }
     </section>
     <section>
       <h3>Retorno estimado (ROE)</h3>
-      <div class="lf-demo" aria-hidden="true">
-        <span class="lf-n" style="left:12%">1</span><span class="lf-n" style="left:30%">2</span><span class="lf-n" style="left:48%">3</span><span class="lf-n" style="left:62%">4</span><span class="lf-n" style="left:84%">5</span>
-        <div class="rbar roe good"><div class="rb-track"></div><div class="rb-50" style="left:12%;right:16%"></div><div class="rb-mid" style="left:48%"></div><div class="rb-be" style="left:30%"></div><div class="rb-tgt" style="left:62%"></div></div>
-      </div>
-      <ol class="lf-key">
-        <li><span class="lf-n">1</span><i class="sw sw-roe"></i><span><b>Início da faixa: cenário pessimista.</b> Venda no piso do valor provável, com a reforma máxima.</span></li>
-        <li><span class="lf-n">2</span><i class="sw sw-be"></i><span><b>Traço vermelho: 0%.</b> À esquerda dele, prejuízo.</span></li>
-        <li><span class="lf-n">3</span><i class="sw sw-rmid"></i><span><b>Traço escuro: cenário central.</b></span></li>
-        <li><span class="lf-n">4</span><i class="sw sw-tgt"></i><span><b>Tracejado verde: meta de 20%</b> de retorno.</span></li>
-        <li><span class="lf-n">5</span><i class="sw sw-roe"></i><span><b>Fim da faixa: cenário otimista.</b> Venda no teto do valor provável, com a reforma mínima.</span></li>
-      </ol>
-      <p class="lf-tip">ROE = lucro líquido ÷ capital investido, comprando à vista. Cor da faixa: verde quando o cenário central passa de 20%, âmbar entre 0 e 20%, vermelha com prejuízo. Abra a ficha (seta ⌄) para ver cada custo e simular.</p>
+      <p class="lf-tip">ROE = lucro líquido ÷ capital investido, comprando à vista e revendendo pelo valor central estimado (com reforma no ponto médio da estratégia). Verde ≥ 20%, âmbar entre 0% e 20%, vermelho &lt; 0%. Abra a ficha (seta ⌄) para ver todos os custos e simular cenários.</p>
     </section>
   </div>
-  <button class="lf-btn" id="legendBtn" type="button" aria-expanded="false" aria-controls="legendPanel"><span class="q">?</span><span class="lbl">Como ler as barras</span></button>
+  <button class="lf-btn" id="legendBtn" type="button" aria-expanded="false" aria-controls="legendPanel"><span class="q">?</span><span class="lbl">Como ler a avaliação</span></button>
 </aside>
 
 <dialog class="welcome" id="welcome" aria-labelledby="wlTitle">
   <div class="wl">
     <div><div class="wl-eyebrow">Bem-vindo</div><h2 id="wlTitle">Como ler cada oportunidade</h2></div>
-    <p>Todo imóvel traz duas barras: quanto ele deve valer e quanto você pode ganhar. São <b>estimativas</b> de um modelo com dados públicos (FipeZAP, IBGE, avaliações de leilão), não laudos.</p>
+    <p>Todo imóvel traz o valor estimado e o retorno estimado (ROE). São <b>estimativas</b> de um modelo com dados públicos (FipeZAP, IBGE, avaliações de leilão), não laudos.</p>
     <div id="wlBars"></div>
     <section>
       <h3>No mapa</h3>
       <div class="map-dots"><span><i style="background:var(--good)"></i>ROE ≥ 20%</span><span><i style="background:var(--warn)"></i>0 a 20%</span><span><i style="background:var(--bad)"></i>prejuízo</span><span><i style="background:var(--muted)"></i>sem estimativa</span></div>
       <p class="help" style="margin:0">Círculos escuros com número são grupos de imóveis próximos: clique para aproximar.</p>
     </section>
-    <div class="wl-foot"><small>Reveja quando quiser no botão “? Como ler as barras”.</small><button class="btn btn-primary" id="welcomeOk" type="button">Entendi</button></div>
+    <div class="wl-foot"><small>Reveja quando quiser no botão “? Como ler a avaliação”.</small><button class="btn btn-primary" id="welcomeOk" type="button">Entendi</button></div>
   </div>
 </dialog>
 <div class="single" id="strategiesView" hidden></div>
@@ -897,6 +925,41 @@ const PAGE = 40;
 const SITES = {
   zuk: "Portal Zuk", biasi: "Biasi", frazao: "Frazão", superbid: "Superbid",
   picelli: "Picelli", alfa: "Alfa", pgfn: "PGFN Comprei",
+  abaleiloes: "ABA Leilões", alessandroteixeira: "Alessandro Teixeira",
+  alvaroleiloes: "Álvaro Leilões", araujoleiloes: "Araújo Leilões",
+  balboleiloes: "Balbo Leilões", buaizleiloes: "Buaiz Leilões",
+  carloferrari: "Carlo Ferrari", cidafixer: "Cida Fixer",
+  d1lance: "D1 Lance", deonizia: "Deonízia Leilões", dhleiloes: "DH Leilões",
+  dmleiloes: "DM Leilões", eckertleiloes: "Eckert Leilões",
+  fabiobarbosa: "Fábio Barbosa", fabioleiloes: "Fábio Leilões",
+  feiraobrb: "Feirão BRB", flexleiloes: "FlexLeilões",
+  galvani: "Galvani Leilões", gilsonleiloes: "Gilson Leilões",
+  giordanoleiloes: "Giordano Leilões", grupolance: "Grupo Lance",
+  hastapublica_sc: "Hasta Pública SC", hdleiloes: "HD Leilões",
+  imovelcorreios: "Imóvel Correios", interco: "Inter&Co",
+  jdleiloes: "JD Leilões", jeleiloes: "JE Leilões", jmleiloes: "JM Leilões",
+  joserodovalho: "José Rodovalho", jrleiloes: "JR Leilões",
+  jsilva: "J. Silva Leilões", kleiloes: "Klockner Leilões",
+  kronleiloes: "Kron Leilões", lancevip: "Lance Vip",
+  leilaobrasil: "Leilão Brasil", leilaovip: "Leilão VIP",
+  leiloariasmart: "Smart Leilões", leiloesaraujo: "Leilões Araújo",
+  leiloesbahia: "Leilões Bahia", leiloesfreire: "Leilões Freire",
+  leiloesjudiciais: "Leilões Judiciais", leiloesmonteiro: "Leilões Monteiro",
+  leiloespb: "Leilões PB", leiloesrn: "Leilões RN",
+  lutheroleiloes: "Luthero Leilões", marcotulioleiloes: "Marco Túlio",
+  mariafilomena: "Maria Filomena", mariafixer: "Maria Fixer",
+  matogrosso: "Mato Grosso Leilões", megaleiloes: "Mega Leilões",
+  meireles: "Meireles Leilões", nortenordeste: "Norte Nordeste",
+  paulistana: "Paulistana Leilões", paulobotelho: "Paulo Botelho",
+  planalto: "Planalto Leilões", portellaleiloes: "Portella Leilões",
+  rafaelcoutinho: "Rafael Coutinho", rigolon: "Rigolon Leilões",
+  rioleiloes: "Rio Leilões", rymerleiloes: "Rymer Leilões",
+  santamarialeiloes: "Santa Maria Leilões", santanderimoveis: "Santander Imóveis",
+  santoseborin: "Santos & Borin", saraivaleiloes: "Saraiva Leilões",
+  sold: "Sold Leilões", suedpeterleiloes: "Sued Peter",
+  thaisteixeira: "Thais Teixeira", trileiloes: "TriLeilões",
+  turanileiloes: "Gustavo Turani", vecchileiloes: "Vecchi Leilões",
+  verrileiloes: "Verri Leilões",
 };
 const CATS = { imovel: "Imóveis", veiculo: "Veículos", outros: "Outros" };
 const TZ = "America/Sao_Paulo";
@@ -1004,7 +1067,7 @@ function popupHTML(x) {
   return `<a class="title" href="${esc(safeUrl(x.url))}" target="_blank" rel="noopener noreferrer">${esc(x.title)}</a>
     <span class="notice">${esc(where)} · ${esc(SITES[x.src] || x.src)}${x.geo === "cidade" ? " · posição aproximada (centro da cidade)" : ""}</span>
     <span><b>${x.price != null ? brl.format(x.price) : "—"}</b>${x.val ? ` · valor est. ${brlShort.format(x.val.lo50)}–${brlShort.format(x.val.hi50)}` : ""}</span>
-    ${r ? `<span>ROE estimado <b>${pct(r.lo)} a ${pct(r.hi)}</b> (${pct(r.annual)} a.a. no central)</span>` : ""}
+    ${r ? `<span>ROE estimado <b>${pct(r.mid)}</b> (${pct(r.annual)} a.a.)</span>` : ""}
     ${isNaN(x.nextT) ? "" : `<span>Próxima data: ${dLong.format(x.nextT)}</span>`}
     <a class="btn btn-primary btn-sm go" href="${esc(safeUrl(x.url))}" target="_blank" rel="noopener noreferrer">Abrir no site do leiloeiro ↗</a>`;
 }
@@ -1145,7 +1208,7 @@ const pct = (n) => `${Math.round(n)}%`;
 function roePill(x) {
   const r = roeFor(x);
   if (!r) return x.val?.flag ? `<span class="pill warn" title="Lance muito abaixo da avaliação estimada: costuma ser fração do imóvel ou área errada no anúncio">conferir dados</span>` : "";
-  return `<span class="pill ${roeClass(r)}" title="Retorno sobre o capital, comprando à vista e revendendo na faixa provável de avaliação (premissas na estratégia). Anualizado no cenário central: ${pct(r.annual)} a.a. em ${r.months} meses.">ROE est. ${pct(r.lo)} a ${pct(r.hi)}</span>`;
+  return `<span class="pill ${roeClass(r)}" title="Retorno estimado sobre o capital (à vista, cenário central): ${pct(r.annual)} a.a. em ${r.months} meses.">ROE est. ${pct(r.mid)}</span>`;
 }
 
 /* ---------- "new" listings from the alert job ---------- */
@@ -1202,7 +1265,7 @@ function lotHTML(x, isNew, group = null) {
       <div class="figs">
         <div class="fig fig-price"><span class="fig-k">Lance mínimo</span><span class="fig-v price">${x.price != null ? brl.format(x.price) : "—"}</span><span class="fig-s">${deadline(x)}</span></div>
         ${x.val && !x.val.flag ? `<div class="fig"><span class="fig-k">Valor estimado<button class="hint" type="button" data-legend aria-label="Como ler a barra de valor">?</button></span><span class="fig-v">${brlShort.format(x.val.lo50)}–${brlShort.format(x.val.hi50).replace(/^R\$\s?/, "")}</span>${rangeBar(x)}</div>` : ""}
-        ${r ? `<div class="fig"><span class="fig-k">ROE estimado<button class="hint" type="button" data-legend aria-label="Como ler a barra de ROE">?</button></span><span class="fig-v">${pct(r.lo)} a ${pct(r.hi)}</span>${roeBar(r)}</div>` : ""}
+        ${r ? `<div class="fig"><span class="fig-k">ROE estimado</span><span class="fig-v ${roeClass(r)}">${pct(r.mid)}</span><span class="fig-s">${pct(r.annual)} a.a.</span></div>` : ""}
         ${c && c.central ? `<div class="fig"><span class="fig-k">Lance máximo · ROE ${targetRoe()}%</span><span class="fig-v">${brlShort.format(c.central)}</span><span class="fig-s ${ceilCls}">${ceilMsg}</span></div>` : ""}
       </div>
       <div class="signals">${group && group.more.length ? `<button class="similar-btn" type="button" data-similar="${esc(group.key)}" aria-expanded="${openSimilar.has(group.key)}">${openSimilar.has(group.key) ? "Ocultar" : "+"} ${group.more.length} lote${group.more.length > 1 ? "s" : ""} semelhante${group.more.length > 1 ? "s" : ""} no mesmo anúncio</button>` : ""}${riskPill(x)}${ch ? `<span class="pill ${chanceClass(ch.profit)}" title="Estimativa: probabilidade de o imóvel valer mais que ${brl.format(ch.breakeven)} (lance + custos)">Chance de lucro est. ${ch.profit}%</span>` : ""}${x.val?.flag ? `<span class="pill warn" title="Lance muito abaixo do valor estimado: costuma ser fração do imóvel ou área errada no anúncio">Conferir dados do anúncio</span>` : ""}</div>
@@ -1427,7 +1490,7 @@ function simHTML(x) {
     [`Condomínio + IPTU por ${f.months} meses`, f.costs.carrying, `${a.carrying_pct_month}% do valor por mês até vender`],
   ];
   return `<div class="sim">
-    ${r ? `<div class="bar-cap">ROE est. ${pct(r.lo)} (pessimista) · ${pct(r.mid)} (central) · ${pct(r.hi)} (otimista)</div>${roeBar(r, true)}`
+    ${r ? `<div class="bar-cap">ROE estimado: <b>${pct(r.mid)}</b> (${pct(r.annual)} a.a. em ${r.months} meses) · ajuste os controles abaixo para simular</div>`
       : v.src === "official" ? `<p class="why-none">Sem faixa do modelo: a revenda começa na avaliação oficial. Ajuste para o valor que você espera.</p>`
       : `<p class="why-none">Sem estimativa de valor: a revenda começa no ponto de empate (${brl.format(v.mid)}), onde o ROE é zero. Arraste até o valor pelo qual espera vender.</p>`}
     <div class="sim-ctl">
@@ -1450,21 +1513,6 @@ function simHTML(x) {
   </div>`;
 }
 
-/* ROE bar: band = pessimistic..optimistic, line = central, red = 0% (breakeven), dashed = 20%. */
-function roeBar(r, big = false) {
-  // scale from at least -15%..45%, capped at 150% so 0% and 20% stay readable
-  const lo = Math.max(Math.min(r.lo, -10), -100) - 5, hi = Math.min(Math.max(r.hi, 40), 150) + 5;
-  const pos = (n) => `${Math.min(100, Math.max(0, (100 * (n - lo)) / (hi - lo))).toFixed(1)}%`;
-  const cls = r.mid >= 20 ? "good" : r.mid >= 0 ? "warn" : "bad";
-  return `<div class="rbar roe ${cls}${big ? " big" : ""}" role="img" aria-label="ROE estimado de ${pct(r.lo)} a ${pct(r.hi)}, central ${pct(r.mid)}">
-    <div class="rb-track"></div>
-    <div class="rb-50" style="left:${pos(r.lo)};right:calc(100% - ${pos(r.hi)})" title="ROE de ${pct(r.lo)} (pessimista) a ${pct(r.hi)} (otimista)"></div>
-    <div class="rb-mid" style="left:${pos(r.mid)}" title="Cenário central: ${pct(r.mid)}"></div>
-    <div class="rb-be" style="left:${pos(0)}" title="0%: empate"></div>
-    <div class="rb-tgt" style="left:${pos(20)}" title="Meta: 20%"></div>
-    ${big ? `<span class="rb-lbl" style="left:${pos(0)}">0%</span><span class="rb-lbl" style="left:${pos(20)}">20%</span>` : ""}
-  </div>`;
-}
 
 /* ---------- valuation panel ---------- */
 function valHTML(x) {
@@ -1666,8 +1714,12 @@ let controlsWired = false;
 function buildControls() {
   const count = (key) => ALL.reduce((m, x) => (m[x[key]] = (m[x[key]] || 0) + 1, m), {});
   const srcN = count("src"), catN = count("cat");
-  $("srcChips").innerHTML = Object.keys(SITES).filter((k) => srcN[k]).map((k) =>
-    `<label class="chip-toggle"><input type="checkbox" id="src-${k}" value="${k}"><span>${SITES[k]} <small>${srcN[k]}</small></span></label>`).join("");
+  const srcKeys = Object.keys(srcN).sort((a, b) => (srcN[b] || 0) - (srcN[a] || 0));
+  $("srcCount").textContent = srcKeys.length ? `(${srcKeys.length})` : "";
+  $("srcChips").innerHTML = srcKeys.map((k) => {
+    const label = SITES[k] || k;
+    return `<label class="chip-toggle" data-src-name="${esc(norm(label))}"><input type="checkbox" id="src-${esc(k)}" value="${esc(k)}"><span>${esc(label)} <small>${srcN[k]}</small></span></label>`;
+  }).join("");
   $("catChips").innerHTML = Object.keys(CATS).filter((k) => catN[k]).map((k) =>
     `<label class="chip-toggle"><input type="checkbox" id="cat-${k}" value="${k}" ${state.cat.has(k) ? "checked" : ""}><span>${CATS[k]} <small>${catN[k]}</small></span></label>`).join("");
   const ufs = [...new Set(ALL.map((x) => x.uf).filter(Boolean))].sort();
@@ -1678,16 +1730,31 @@ function buildControls() {
   if (controlsWired) return;  // listeners added twice would toggle every sheet open and shut again
   controlsWired = true;
   const rerender = () => { shown = PAGE; render(); persistFilters(); };
+  $("toggleFiltersBtn").addEventListener("click", () => {
+    const f = $("filters");
+    f.open = !f.open;
+    if (f.open) f.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  });
+  $("filters").addEventListener("toggle", () => {
+    $("toggleFiltersBtn").setAttribute("aria-expanded", String($("filters").open));
+  });
   $("saveAsStrategy").addEventListener("click", () => openEditor(strategyFromFilters(), true));
   let timer;
   $("q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(rerender, 150); });
   for (const id of ["uf", "ptype", "dmin", "hideEnded", "onlyReview", "sort", "pmin", "pmax"]) $(id).addEventListener("change", rerender);
   $("srcChips").addEventListener("change", rerender);
+  $("srcSearch").addEventListener("input", () => {
+    const q = norm($("srcSearch").value.trim());
+    document.querySelectorAll("#srcChips label").forEach((el) => {
+      el.hidden = !!(q && !(el.dataset.srcName || "").includes(q));
+    });
+  });
   document.querySelectorAll('input[name="view"]').forEach((i) => i.addEventListener("change", rerender));
   $("catChips").addEventListener("change", rerender);
   $("more").addEventListener("click", () => { shown += PAGE; render(); });
   $("reset").addEventListener("click", () => {
-    for (const id of ["q", "uf", "ptype", "pmin", "pmax", "dmin"]) $(id).value = "";
+    for (const id of ["q", "uf", "ptype", "pmin", "pmax", "dmin", "srcSearch"]) $(id).value = "";
+    document.querySelectorAll("#srcChips label").forEach((el) => (el.hidden = false));
     $("hideEnded").checked = true; $("onlyReview").checked = false;
     document.querySelectorAll("#srcChips input").forEach((i) => (i.checked = false));
     document.querySelectorAll("#catChips input").forEach((i) => (i.checked = i.value === "imovel"));

@@ -36,6 +36,7 @@ def has_price(x: Listing) -> bool:
 def to_summary(x: Listing) -> dict[str, Any]:
     d: dict[str, Any] = {
         "id": x.id,
+        "dk": x.dedupe_key,
         "src": x.source,
         "url": x.url,
         "title": (x.title or "")[:TITLE_MAX],
