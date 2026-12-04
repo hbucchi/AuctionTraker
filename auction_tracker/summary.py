@@ -75,7 +75,7 @@ def to_summary(x: Listing) -> dict[str, Any]:
         "agro": x.city_agro_share,
         "cap": x.city_capital,
         # five-method valuation: range, central value, confidence, per-method values
-        "val": {k: x.valuation[k] for k in ("lo", "mid", "hi", "lo50", "hi50", "n", "conf", "flag") if x.valuation.get(k) is not None}
+        "val": {k: x.valuation[k] for k in ("lo", "mid", "hi", "lo50", "hi50", "n", "conf", "flag", "in16", "comps") if x.valuation.get(k) is not None}
         if x.valuation else None,
         "vm": x.valuation["methods"] if x.valuation else None,
         "ptmv": x.price_to_valuation_pct,

@@ -268,6 +268,10 @@ body::before {
 .rbar.big .rb-be { height: 26px; }
 .rb-bid { position: absolute; top: 9px; width: 0; height: 0; margin-left: -6px; border: 6px solid transparent; border-bottom: 8px solid var(--good); }
 .rbar.big .rb-bid { top: 14px; }
+.rb-roe40 { position: absolute; top: 0; width: 2px; height: 16px; margin-left: -1px; background: #1d4ed8; }
+.rb-roe40::after { content: ""; position: absolute; top: -2px; left: -3px; width: 8px; height: 8px; border-radius: 50%; background: #1d4ed8; }
+.rbar.big .rb-roe40 { height: 26px; }
+.rb-lbl.roe40 { color: #1d4ed8; font-weight: 700; }
 .rb-lbl { position: absolute; top: 28px; transform: translateX(-50%); font-size: 11px; color: var(--muted); white-space: nowrap; }
 .rb-lbl.bid { color: var(--good); font-weight: 600; top: 28px; }
 .val-facts { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
@@ -871,19 +875,18 @@ nav.sections .tab[aria-selected="true"] { border-bottom-color: var(--crimson); }
   <div class="lf-panel" id="legendPanel" role="dialog" aria-labelledby="lfTitle" hidden>
     <div class="lf-head"><h2 id="lfTitle">Como ler a avaliação</h2><button class="lf-x" id="legendClose" type="button" aria-label="Fechar legenda">×</button></div>
     <section>
-      <h3>Valor estimado do imóvel</h3>
+      <h3>Valor estimado do imóvel (±16%)</h3>
       <div class="lf-demo" aria-hidden="true">
-        <span class="lf-n" style="left:8%">1</span><span class="lf-n" style="left:20%">2</span><span class="lf-n" style="left:28%">3</span><span class="lf-n" style="left:42%">4</span><span class="lf-n" style="left:56%">5</span>
-        <div class="rbar"><div class="rb-track"></div><div class="rb-80" style="left:4%;right:4%"></div><div class="rb-50" style="left:34%;right:32%"></div><div class="rb-mid" style="left:56%"></div><div class="rb-be" style="left:28%"></div><div class="rb-bid" style="left:20%"></div></div>
+        <span class="lf-n" style="left:20%">1</span><span class="lf-n" style="left:45%">2</span><span class="lf-n" style="left:55%">3</span><span class="lf-n" style="left:66%">4</span>
+        <div class="rbar"><div class="rb-track"></div><div class="rb-50" style="left:36%;right:28%"></div><div class="rb-mid" style="left:54%"></div><div class="rb-bid" style="left:20%"></div><div class="rb-roe40" style="left:66%"></div></div>
       </div>
       <ol class="lf-key">
-        <li><span class="lf-n">1</span><i class="sw sw-80"></i><span><b>Faixa clara: valor possível.</b> 8 em cada 10 imóveis parecidos foram avaliados dentro dela.</span></li>
-        <li><span class="lf-n">2</span><i class="sw sw-bid"></i><span><b>Triângulo verde: o lance.</b> Quanto você pagaria hoje.</span></li>
-        <li><span class="lf-n">3</span><i class="sw sw-be"></i><span><b>Traço vermelho: empate.</b> O menor valor de venda que paga o lance e todos os custos (taxas, reforma, dívidas, corretagem, imposto). Abaixo dele, prejuízo.</span></li>
-        <li><span class="lf-n">4</span><i class="sw sw-50"></i><span><b>Faixa escura: valor provável.</b> Metade das avaliações cai aqui. É a faixa escrita em números no cartão.</span></li>
-        <li><span class="lf-n">5</span><i class="sw sw-mid"></i><span><b>Traço preto: valor central,</b> a melhor estimativa única.</span></li>
+        <li><span class="lf-n">1</span><i class="sw sw-bid"></i><span><b>Triângulo verde: preço de entrada (lance).</b> Quanto você pagaria hoje.</span></li>
+        <li><span class="lf-n">2</span><i class="sw sw-50"></i><span><b>Faixa escura: valor central ±16%.</b> Calculada apenas quando há pelo menos <b>8 imóveis parecidos</b> na mesma região.</span></li>
+        <li><span class="lf-n">3</span><i class="sw sw-mid"></i><span><b>Traço preto: valor central estimado.</b></span></li>
+        <li><span class="lf-n">4</span><i class="sw" style="background:#1d4ed8"></i><span><b>Ponto azul: valor para 40% de ROE.</b> Preço de revenda necessário para atingir 40% de retorno líquido.</span></li>
       </ol>
-      <p class="lf-tip">Leitura rápida: triângulo e traço vermelho bem à esquerda da faixa escura = margem de segurança. Traço vermelho dentro ou à direita dela = o lucro depende de vender acima do provável.</p>
+      <p class="lf-tip"><b>Confiança (imóveis na faixa ±16%):</b> 8–10 em 10 = alta · 6–7 em 10 = média · 4–5 em 10 = baixa · 1–3 em 10 = <b>Muito arriscado</b> (sem gráfico).</p>
     </section>
     <section>
       <h3>Retorno estimado (ROE)</h3>
@@ -1062,11 +1065,15 @@ const cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValu
 const pinColor = (x) => cssVar(`--${{ good: "good", warn: "warn", bad: "bad", mute: "muted" }[roeClass(roeFor(x))]}`);
 
 function popupHTML(x) {
-  const r = roeFor(x);
+  const r = roeFor(x), vs = valStats(x);
   const where = [x.hood, x.city && x.uf ? `${x.city}/${x.uf}` : ""].filter(Boolean).join(", ");
+  const valTxt = !vs ? ""
+    : vs.tier === "muito_arriscado" ? ` · <b style="color:var(--bad)">Muito arriscado</b>`
+    : vs.tier === "insuficiente" ? ""
+    : ` · valor est. ${brlShort.format(vs.lo16)}–${brlShort.format(vs.hi16)} (${vs.in16}/10)`;
   return `<a class="title" href="${esc(safeUrl(x.url))}" target="_blank" rel="noopener noreferrer">${esc(x.title)}</a>
     <span class="notice">${esc(where)} · ${esc(SITES[x.src] || x.src)}${x.geo === "cidade" ? " · posição aproximada (centro da cidade)" : ""}</span>
-    <span><b>${x.price != null ? brl.format(x.price) : "—"}</b>${x.val ? ` · valor est. ${brlShort.format(x.val.lo50)}–${brlShort.format(x.val.hi50)}` : ""}</span>
+    <span><b>${x.price != null ? brl.format(x.price) : "—"}</b>${valTxt}</span>
     ${r ? `<span>ROE estimado <b>${pct(r.mid)}</b> (${pct(r.annual)} a.a.)</span>` : ""}
     ${isNaN(x.nextT) ? "" : `<span>Próxima data: ${dLong.format(x.nextT)}</span>`}
     <a class="btn btn-primary btn-sm go" href="${esc(safeUrl(x.url))}" target="_blank" rel="noopener noreferrer">Abrir no site do leiloeiro ↗</a>`;
@@ -1239,6 +1246,76 @@ function ptmPill(x) {
 }
 
 
+let compsIdxLen = -1;
+let compsIdx = null;
+function _kindGroup(k) {
+  if (!k) return null;
+  if (["apartamento", "casa", "cobertura", "kitnet", "sobrado"].includes(k)) return "res";
+  if (["sala", "loja", "galpao", "predio", "comercial"].includes(k)) return "com";
+  return null;
+}
+function getCompsIdx() {
+  if (compsIdx && compsIdxLen === ALL.length) return compsIdx;
+  const byCity = new Map(), byUf = new Map();
+  for (const it of ALL) {
+    const g = _kindGroup(it.kind);
+    if (!g || !it.uf || !it.area || it.area < 15 || it.area > 5000) continue;
+    const refVal = it.val?.mid || it.appraisal || (it.price >= 40000 ? it.price : 0);
+    if (!refVal) continue;
+    const pm2 = refVal / it.area;
+    if (pm2 < 300 || pm2 > 60000) continue;
+    const e = { id: it.id, pm2, kind: it.kind, area: it.area };
+    const ck = `${fold(it.city || "")}|${it.uf}|${g}`;
+    const uk = `${it.uf}|${g}`;
+    if (!byCity.has(ck)) byCity.set(ck, []);
+    byCity.get(ck).push(e);
+    if (!byUf.has(uk)) byUf.set(uk, []);
+    byUf.get(uk).push(e);
+  }
+  compsIdx = { byCity, byUf };
+  compsIdxLen = ALL.length;
+  return compsIdx;
+}
+
+const valStatsCache = new Map();
+let valStatsLen = -1;
+function valStats(x) {
+  const v = x.val;
+  if (!v || !v.mid || v.flag) return null;
+  if (valStatsLen !== ALL.length) { valStatsCache.clear(); valStatsLen = ALL.length; }
+  if (valStatsCache.has(x.id)) return valStatsCache.get(x.id);
+  const lo16 = Math.round(v.mid * 0.84), hi16 = Math.round(v.mid * 1.16);
+  let comps = v.comps ?? 0, in16 = v.in16 ?? null;
+  if (in16 == null || comps < 8) {
+    const g = _kindGroup(x.kind), a = x.area;
+    if (g && x.uf && a >= 15) {
+      const { byCity, byUf } = getCompsIdx();
+      const cityRaw = (byCity.get(`${fold(x.city || "")}|${x.uf}|${g}`) || []).filter((e) => e.id !== x.id);
+      let pool = cityRaw.filter((e) => e.area >= 0.4 * a && e.area <= 2.5 * a);
+      if (pool.length < 8) pool = cityRaw;
+      if (pool.length < 8) {
+        const ufRaw = (byUf.get(`${x.uf}|${g}`) || []).filter((e) => e.id !== x.id);
+        const byKind = x.kind ? ufRaw.filter((e) => e.kind === x.kind && e.area >= 0.45 * a && e.area <= 2.2 * a) : [];
+        pool = byKind.length >= 8 ? byKind : ufRaw.filter((e) => e.area >= 0.45 * a && e.area <= 2.2 * a);
+        if (pool.length < 8) pool = ufRaw;
+      }
+      comps = pool.length;
+      if (comps >= 8) {
+        const midPm2 = v.mid / a;
+        const within = pool.filter((e) => Math.abs(e.pm2 / midPm2 - 1) <= 0.16).length;
+        in16 = Math.max(0, Math.min(10, Math.round((10 * within) / comps)));
+      }
+    }
+  }
+  let tier = "insuficiente";
+  if (comps >= 8 && in16 != null) {
+    tier = in16 >= 8 ? "alta" : in16 >= 6 ? "média" : in16 >= 4 ? "baixa" : "muito_arriscado";
+  }
+  const res = { lo16, hi16, mid: v.mid, comps, in16, tier };
+  valStatsCache.set(x.id, res);
+  return res;
+}
+
 function lotHTML(x, isNew, group = null) {
   const where = [x.hood, x.city && x.uf ? `${x.city}/${x.uf}` : x.city || x.uf].filter(Boolean).join(", ");
   const rounds = x.rounds.length > 1 || (x.rounds.length === 1 && x.rounds[0].v && x.rounds[0].v !== x.price)
@@ -1249,9 +1326,16 @@ function lotHTML(x, isNew, group = null) {
     : x.debts === false ? `<span title="${esc(x.debtsrc || "")}">dívidas pagas pelo vendedor</span>` : "";
   const ck = USER.checklists[ckKey(x.id)];
   const open = openFicha.has(x.id);
-  const r = roeFor(x), ch = chanceFor(x), c = ceilFor(x);
+  const r = roeFor(x), ch = chanceFor(x), c = ceilFor(x), vs = valStats(x);
   const ceilCls = c && c.central ? (c.safe && x.price <= c.safe ? "good" : x.price <= c.central ? "warn" : "bad") : "";
   const ceilMsg = { good: "abaixo do teto, com folga", warn: "abaixo do teto central", bad: "lance acima do teto" }[ceilCls];
+  const vsCls = vs ? ({ alta: "good", média: "warn", baixa: "", muito_arriscado: "bad", insuficiente: "" }[vs.tier] || "") : "";
+  const valBlock = !vs ? ""
+    : vs.tier === "muito_arriscado"
+      ? `<div class="fig"><span class="fig-k">Valor estimado</span><span class="fig-v bad">Muito arriscado</span><span class="fig-s">${vs.in16} em 10 na faixa ±16% (${vs.comps} imóveis)</span></div>`
+    : vs.tier === "insuficiente"
+      ? `<div class="fig"><span class="fig-k">Valor estimado</span><span class="fig-v">—</span><span class="fig-s">Menos de 8 imóveis parecidos (${vs.comps})</span></div>`
+      : `<div class="fig"><span class="fig-k">Valor estimado (±16%)<button class="hint" type="button" data-legend aria-label="Como ler a barra de valor">?</button></span><span class="fig-v">${brlShort.format(vs.lo16)}–${brlShort.format(vs.hi16).replace(/^R\$\s?/, "")}</span>${rangeBar(x)}<span class="fig-s ${vsCls}">${vs.in16} em 10 na faixa · confiança ${vs.tier}</span></div>`;
   const kicker = [`<b>${esc(SITES[x.src] || x.src)}</b>`, x.type ? esc(x.type) : "", x.modn ? esc(x.modn.replace("_", " ")) : ""].filter(Boolean).join('<span class="sep">·</span>');
   return `<article class="lot${open ? " open" : ""}" data-id="${esc(x.id)}">
     <div class="lot-row${img ? " has-img" : ""}">
@@ -1264,7 +1348,7 @@ function lotHTML(x, isNew, group = null) {
       </div>
       <div class="figs">
         <div class="fig fig-price"><span class="fig-k">Lance mínimo</span><span class="fig-v price">${x.price != null ? brl.format(x.price) : "—"}</span><span class="fig-s">${deadline(x)}</span></div>
-        ${x.val && !x.val.flag ? `<div class="fig"><span class="fig-k">Valor estimado<button class="hint" type="button" data-legend aria-label="Como ler a barra de valor">?</button></span><span class="fig-v">${brlShort.format(x.val.lo50)}–${brlShort.format(x.val.hi50).replace(/^R\$\s?/, "")}</span>${rangeBar(x)}</div>` : ""}
+        ${valBlock}
         ${r ? `<div class="fig"><span class="fig-k">ROE estimado</span><span class="fig-v ${roeClass(r)}">${pct(r.mid)}</span><span class="fig-s">${pct(r.annual)} a.a.</span></div>` : ""}
         ${c && c.central ? `<div class="fig"><span class="fig-k">Lance máximo · ROE ${targetRoe()}%</span><span class="fig-v">${brlShort.format(c.central)}</span><span class="fig-s ${ceilCls}">${ceilMsg}</span></div>` : ""}
       </div>
@@ -1525,9 +1609,9 @@ function valHTML(x) {
     wmap.m0 = Math.max(wmap.m0, 3 * models);
   }
   const wsum = present.reduce((s, m) => s + wmap[m], 0);
-  const ch = chanceFor(x);
+  const ch = chanceFor(x), vs = valStats(x);
   const a = roeAssumptions(activeStrategy?.roe_assumptions);
-  const target = valueNeeded(x.price || 0, 0.2, x.debts, x.occ, a, x.modn === "judicial");
+  const roe40 = x.price ? valueNeeded(x.price, 0.4, x.debts, x.occ, a, x.modn === "judicial") : null;
   const rows = Object.entries(methods).map(([m, meta]) => {
     const val = (x.vm || {})[m];
     return `<tr class="${val ? "" : "na"}"><td class="name">${esc(meta.name)}</td>
@@ -1536,50 +1620,64 @@ function valHTML(x) {
       <td class="num">${val ? Math.round((100 * wmap[m]) / wsum) + "%" : "—"}</td></tr>`;
   }).join("");
   const c = VMETA.combined;
-  const verdict = !x.price ? "" : x.price < v.lo ? "O lance está abaixo até do cenário pessimista: margem de segurança grande."
-    : x.price < v.lo50 ? "O lance está abaixo da faixa provável de valor." : x.price <= v.hi50 ? "O lance está dentro da faixa provável de valor: pouca margem." : "O lance está acima da faixa provável de valor.";
+  if (!vs || vs.tier === "insuficiente") {
+    return `<div class="val">
+      <div class="val-head"><span>Valor estimado: <b>Sem estimativa confiável</b></span>
+        <span class="pill mute">menos de 8 imóveis parecidos (${vs ? vs.comps : 0})</span></div>
+      <p class="why-none">Precisamos de pelo menos 8 imóveis semelhantes na mesma região para estimar o valor com segurança.</p>
+    </div>`;
+  }
+  if (vs.tier === "muito_arriscado") {
+    return `<div class="val">
+      <div class="val-head"><span>Valor estimado: <b style="color:var(--bad)">Muito arriscado</b></span>
+        <span class="pill bad">${vs.in16} em 10 na faixa ±16%</span></div>
+      <p class="why-none">Apenas <b>${vs.in16} em cada 10</b> imóveis parecidos na região (${vs.comps} comparáveis) ficaram dentro de ±16% do valor central (${brl.format(vs.mid)}). Por segurança, o gráfico foi ocultado.</p>
+    </div>`;
+  }
+  const pillCls = vs.tier === "alta" ? "good" : vs.tier === "média" ? "warn" : "mute";
+  const verdict = !x.price ? "" : x.price < vs.lo16 ? "O preço de entrada está abaixo da faixa estimada (±16%): boa margem."
+    : x.price <= vs.hi16 ? "O preço de entrada está dentro da faixa estimada (±16%)." : "O preço de entrada está acima da faixa estimada (±16%).";
   return `<div class="val">
-    <div class="val-head"><span>Valor provável (estimado) <b>${brl.format(v.lo50)} – ${brl.format(v.hi50)}</b></span>
-      <span class="pill ${v.conf === "alta" ? "good" : v.conf === "média" ? "warn" : "mute"}" title="Quantos métodos tiveram dados e o quanto concordam">confiança ${v.conf}</span></div>
+    <div class="val-head"><span>Valor estimado (±16%) <b>${brl.format(vs.lo16)} – ${brl.format(vs.hi16)}</b></span>
+      <span class="pill ${pillCls}">${vs.in16} em 10 na faixa · confiança ${vs.tier}</span></div>
     ${rangeBar(x, true)}
     <ul class="val-facts">
       <li>${verdict}</li>
-      <li>Metade das avaliações reais cai entre <b>${brl.format(v.lo50)}</b> e <b>${brl.format(v.hi50)}</b>; 8 em cada 10, entre ${brl.format(v.lo)} e ${brl.format(v.hi)}. Valor central: ${brl.format(v.mid)}.</li>
-      ${ch ? `<li>Para não ter prejuízo (lance + todos os custos), o imóvel precisa valer pelo menos <b>${brl.format(ch.breakeven)}</b>. <span class="pill ${chanceClass(ch.profit)}">Chance de lucro est. ${ch.profit}%</span></li>
-      <li>Para um ROE de 20% ou mais, precisa valer <b>${brl.format(target)}</b>. Chance estimada: <b>${ch.target}%</b>.</li>` : ""}
+      <li><b>${vs.in16} em cada 10</b> imóveis parecidos na região (${vs.comps} comparáveis) estão dentro de ±16% do valor central (<b>${brl.format(vs.mid)}</b>).</li>
+      ${roe40 && isFinite(roe40) ? `<li>Para atingir <b>40% de ROE</b> líquido, o imóvel precisa ser revendido por <b>${brl.format(roe40)}</b>.</li>` : ""}
     </ul>
     <details class="how"><summary>Como calculamos</summary>
       <div class="table-wrap"><table class="vt"><thead><tr><th>Método</th><th class="num">Valor</th><th class="num">Erro mediano medido</th><th class="num">Peso</th></tr></thead><tbody>${rows}</tbody></table></div>
-      <p class="help">Cada método foi calibrado e testado contra ${VMETA.n_official} avaliações oficiais de leilão que ele não tinha visto. O valor central combina os métodos dando mais peso aos mais precisos e errou em mediana ${Math.round(c.mdape * 100)}%. As chances vêm da distribuição desses erros: se o modelo errou para cima em 3 de cada 10 casos parecidos, a chance de o imóvel valer menos que a estimativa reflete isso. Use como referência, não como laudo. FipeZAP ${esc(VMETA.sources.fipezap)}, SINAPI ${esc(VMETA.sources.sinapi)}.</p>
+      <p class="help">Cada método foi calibrado contra ${VMETA.n_official} avaliações oficiais de leilão. A faixa exibida é o valor central ±16%, e a confiança mede quantos dos imóveis parecidos na região (mínimo de 8) ficam dentro dessa faixa. Use como referência, não como laudo. FipeZAP ${esc(VMETA.sources.fipezap)}, SINAPI ${esc(VMETA.sources.sinapi)}.</p>
     </details>
   </div>`;
 }
 
-/* Range bar: light band = 80% of real appraisals, dark band = 50%, line =
-   central value, ▲ = bid, red tick = breakeven (value needed to not lose money). */
+/* Range bar: central ±16% band, central line, ▲ = entry price, blue marker = 40% ROE target.
+   Hidden when <8 similar comparables or <=3/10 in range ("Muito arriscado"). */
 function rangeBar(x, big = false) {
-  const v = x.val;
-  if (!v || !x.price || v.flag) return "";
-  const ch = chanceFor(x);
-  const pts = [v.lo, v.hi, x.price, ch?.breakeven].filter((n) => n > 0);
+  const vs = valStats(x);
+  if (!vs || !x.price || vs.tier === "muito_arriscado" || vs.tier === "insuficiente") return "";
+  const a = roeAssumptions(activeStrategy?.roe_assumptions);
+  const roe40 = valueNeeded(x.price, 0.4, x.debts, x.occ, a, x.modn === "judicial");
+  const has40 = isFinite(roe40) && roe40 > 0;
+  const pts = [vs.lo16, vs.hi16, x.price, has40 ? roe40 : 0].filter((n) => n > 0);
   const lo = Math.min(...pts) * 0.92, hi = Math.max(...pts) * 1.08;
   const pos = (n) => `${Math.min(100, Math.max(0, (100 * (Math.log(n) - Math.log(lo)) / (Math.log(hi) - Math.log(lo))))).toFixed(1)}%`;
-  // labels stay inside the bar so text near the edges isn't cut off
   const lpos = (n) => `${Math.min(86, Math.max(14, (100 * (Math.log(n) - Math.log(lo)) / (Math.log(hi) - Math.log(lo))))).toFixed(1)}%`;
-  const label = `Valor provável entre ${brl.format(v.lo50)} e ${brl.format(v.hi50)}; lance ${brl.format(x.price)}${ch ? `; empate em ${brl.format(ch.breakeven)}` : ""}`;
+  const label = `Valor estimado ±16% entre ${brl.format(vs.lo16)} e ${brl.format(vs.hi16)} (${vs.in16} em 10); entrada ${brl.format(x.price)}${has40 ? `; 40% ROE em ${brl.format(roe40)}` : ""}`;
   return `<div class="rbar${big ? " big" : ""}" role="img" aria-label="${esc(label)}" title="${esc(label)}">
     <div class="rb-track"></div>
-    <div class="rb-80" style="left:${pos(v.lo)};right:calc(100% - ${pos(v.hi)})" title="Valor possível (8 em 10): ${brl.format(v.lo)} a ${brl.format(v.hi)}"></div>
-    <div class="rb-50" style="left:${pos(v.lo50)};right:calc(100% - ${pos(v.hi50)})" title="Valor provável (5 em 10): ${brl.format(v.lo50)} a ${brl.format(v.hi50)}"></div>
-    <div class="rb-mid" style="left:${pos(v.mid)}" title="Valor central: ${brl.format(v.mid)}"></div>
-    ${ch ? `<div class="rb-be" style="left:${pos(ch.breakeven)}" title="Empate (sem lucro nem prejuízo): ${brl.format(ch.breakeven)}"></div>` : ""}
-    <div class="rb-bid" style="left:${pos(x.price)}" title="Lance: ${brl.format(x.price)}"></div>
-    ${big ? `<span class="rb-lbl" style="left:${lpos(v.lo)}">${brlShort.format(v.lo)}</span>
-      <span class="rb-lbl" style="left:${lpos(v.mid)}">${brlShort.format(v.mid)}</span>
-      <span class="rb-lbl" style="left:${lpos(v.hi)}">${brlShort.format(v.hi)}</span>
-      <span class="rb-lbl bid" style="left:${lpos(x.price)}">lance ${brlShort.format(x.price)}</span>` : ""}
+    <div class="rb-50" style="left:${pos(vs.lo16)};right:calc(100% - ${pos(vs.hi16)})" title="Faixa ±16%: ${brl.format(vs.lo16)} a ${brl.format(vs.hi16)} (${vs.in16} em 10 imóveis parecidos)"></div>
+    <div class="rb-mid" style="left:${pos(vs.mid)}" title="Valor central: ${brl.format(vs.mid)}"></div>
+    <div class="rb-bid" style="left:${pos(x.price)}" title="Preço de entrada (lance): ${brl.format(x.price)}"></div>
+    ${has40 ? `<div class="rb-roe40" style="left:${pos(roe40)}" title="Valor para 40% de ROE: ${brl.format(roe40)}"></div>` : ""}
+    ${big ? `<span class="rb-lbl" style="left:${lpos(vs.lo16)}">${brlShort.format(vs.lo16)}</span>
+      <span class="rb-lbl" style="left:${lpos(vs.hi16)}">${brlShort.format(vs.hi16)}</span>
+      <span class="rb-lbl bid" style="left:${lpos(x.price)}">entrada ${brlShort.format(x.price)}</span>
+      ${has40 ? `<span class="rb-lbl roe40" style="left:${lpos(roe40)}">40% ROE ${brlShort.format(roe40)}</span>` : ""}` : ""}
   </div>
-  ${big ? `<div class="legend"><span><i style="background:var(--accent-soft)"></i>possível (8 em 10)</span><span><i style="background:var(--accent);opacity:.45"></i>provável (5 em 10)</span><span><i style="background:var(--accent)"></i>valor central</span><span><i style="background:var(--good)"></i>lance</span><span><i style="background:var(--bad)"></i>empate (sem lucro nem prejuízo)</span></div>` : ""}`;
+  ${big ? `<div class="legend"><span><i style="background:var(--accent);opacity:.45"></i>faixa ±16% (${vs.in16}/10)</span><span><i style="background:var(--accent)"></i>valor central</span><span><i style="background:var(--good)"></i>entrada (lance)</span><span><i style="background:#1d4ed8"></i>40% ROE</span></div>` : ""}`;
 }
 
 /* ---------- due-diligence checklist ---------- */

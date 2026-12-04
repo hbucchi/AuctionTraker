@@ -207,22 +207,76 @@ RAW: dict[str, Callable[[Listing, dict], float | None]] = {"m1": raw_m1, "m2": r
 
 # ------------------------------------------------------------ comparables
 
-def comps_index(listings: Iterable[Listing]) -> dict[tuple[str, str, str], list[tuple[str, float]]]:
-    """(city, UF, group) -> [(listing id, official R$/m²)]"""
-    idx: dict[tuple[str, str, str], list[tuple[str, float]]] = {}
+MIN_SIMILAR_COMPS = 8
+
+
+def comps_index(listings: Iterable[Listing]) -> dict[str, dict]:
+    """Index comparable properties by (city, UF, group) and (UF, group).
+
+    Each entry is ``(listing_id, R$/m², kind, area_m2)``. Uses official appraisal
+    when available, otherwise falls back to current_price when area is valid so
+    regional auction comparables have enough depth.
+    """
+    by_city: dict[tuple[str, str, str], list[tuple[str, float, str | None, float]]] = {}
+    by_uf: dict[tuple[str, str], list[tuple[str, float, str | None, float]]] = {}
     for x in listings:
+        a, g = usable_area(x), group(x.kind)
+        if not (a and g and x.state):
+            continue
         v = official_value(x)
-        if v:
-            key = (_norm(x.city or ""), x.state or "", group(x.kind))
-            idx.setdefault(key, []).append((x.id, v / usable_area(x)))
-    return idx
+        if not v and x.current_price and x.current_price >= 40_000:
+            v = x.current_price
+        if not v:
+            continue
+        pm2 = v / a
+        if not (300 <= pm2 <= 60_000):
+            continue
+        entry = (x.id, pm2, x.kind, a)
+        by_city.setdefault((_norm(x.city or ""), x.state, g), []).append(entry)
+        by_uf.setdefault((x.state, g), []).append(entry)
+    return {"by_city": by_city, "by_uf": by_uf}
 
 
-def raw_m4(x: Listing, idx: dict, min_comps: int = 3) -> tuple[float, int] | None:
+def similar_comps(x: Listing, idx: dict, min_comps: int = MIN_SIMILAR_COMPS) -> list[float]:
+    """Return R$/m² of similar properties (same traits & region, excluding x).
+
+    Prefers same city + same group + similar area (0.4x..2.5x); widens to
+    same city + same group, then same state + same kind + similar area, then
+    same state + same group + similar area until at least ``min_comps`` are found.
+    """
+    a, g = usable_area(x), group(x.kind)
+    if not (a and g and x.state) or not idx:
+        return []
+    by_city = idx.get("by_city") if isinstance(idx, dict) and "by_city" in idx else idx
+    by_uf = idx.get("by_uf", {}) if isinstance(idx, dict) and "by_uf" in idx else {}
+
+    city_raw = [e for e in by_city.get((_norm(x.city or ""), x.state, g), []) if e[0] != x.id]
+    # 1. Same city, same group, similar area
+    pool = [e[1] for e in city_raw if len(e) < 4 or (0.4 * a <= e[3] <= 2.5 * a)]
+    if len(pool) >= min_comps:
+        return pool
+    # 2. Same city, same group (any area)
+    pool = [e[1] for e in city_raw]
+    if len(pool) >= min_comps:
+        return pool
+    # 3. Same state (region), same kind, similar area
+    uf_raw = [e for e in by_uf.get((x.state, g), []) if e[0] != x.id]
+    if x.kind:
+        pool = [e[1] for e in uf_raw if e[2] == x.kind and (0.45 * a <= e[3] <= 2.2 * a)]
+        if len(pool) >= min_comps:
+            return pool
+    # 4. Same state (region), same group, similar area
+    pool = [e[1] for e in uf_raw if 0.45 * a <= e[3] <= 2.2 * a]
+    if len(pool) >= min_comps:
+        return pool
+    return [e[1] for e in uf_raw]
+
+
+def raw_m4(x: Listing, idx: dict, min_comps: int = MIN_SIMILAR_COMPS) -> tuple[float, int] | None:
     a, g = usable_area(x), group(x.kind)
     if not (a and g):
         return None
-    pool = [pm2 for lid, pm2 in idx.get((_norm(x.city or ""), x.state or "", g), []) if lid != x.id]
+    pool = similar_comps(x, idx, min_comps=min_comps)
     if len(pool) < min_comps:
         return None
     return statistics.median(pool) * a, len(pool)
@@ -425,15 +479,35 @@ def estimate(x: Listing, idx: dict, cal: dict | None = None) -> dict | None:
     n_models = len([m for m in est if m != OFFICIAL_METHOD])
     band = cal["interval"].get("many" if n_models >= 3 else "few") or cal["interval"].get("many")
     lo, hi = mid * band["q10"], mid * band["q90"]
-    b50 = (cal.get("interval50") or {}).get("many" if n_models >= 3 else "few") or {"q25": 0.75, "q75": 1.3}
-    agree = max(est.values()) / min(est.values()) - 1
-    conf = "alta" if len(est) >= 3 and agree <= 0.35 else "média" if len(est) >= 2 and agree <= 0.8 else "baixa"
+
+    # Central value ±16% range + how many similar properties (out of 10) fall within ±16%
+    lo16, hi16 = round(mid * 0.84), round(mid * 1.16)
+    pool = similar_comps(x, idx, min_comps=MIN_SIMILAR_COMPS)
+    n_comps = len(pool)
+    in16: int | None = None
+    if n_comps >= MIN_SIMILAR_COMPS:
+        area = usable_area(x)
+        mid_pm2 = (mid / share) / area if (area and share) else 0
+        if mid_pm2 > 0:
+            frac = sum(1 for pm2 in pool if abs(pm2 / mid_pm2 - 1) <= 0.16) / n_comps
+            in16 = max(0, min(10, round(10 * frac)))
+        if in16 is None or in16 <= 3:
+            conf = "muito_arriscado"
+        elif in16 >= 8:
+            conf = "alta"
+        elif in16 >= 6:
+            conf = "média"
+        else:
+            conf = "baixa"
+    else:
+        conf = "insuficiente"
+
     return {
         "lo": round(lo), "mid": round(mid), "hi": round(hi), "n": len(est), "conf": conf,
-        # half of real appraisals fall inside lo50..hi50; ROE ranges use this band
-        "lo50": round(mid * b50["q25"]), "hi50": round(mid * b50["q75"]),
+        "lo50": lo16, "hi50": hi16,
+        "in16": in16,
         "methods": {m: round(v) for m, v in est.items()},
-        "comps": m4[1] if m4 else 0,
+        "comps": n_comps,
         "share": share if share < 1 else None,
     }
 
