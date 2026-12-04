@@ -1718,7 +1718,7 @@ function buildControls() {
   $("srcCount").textContent = srcKeys.length ? `(${srcKeys.length})` : "";
   $("srcChips").innerHTML = srcKeys.map((k) => {
     const label = SITES[k] || k;
-    return `<label class="chip-toggle" data-src-name="${esc(norm(label))}"><input type="checkbox" id="src-${esc(k)}" value="${esc(k)}"><span>${esc(label)} <small>${srcN[k]}</small></span></label>`;
+    return `<label class="chip-toggle" data-src-name="${esc(fold(label))}"><input type="checkbox" id="src-${esc(k)}" value="${esc(k)}"><span>${esc(label)} <small>${srcN[k]}</small></span></label>`;
   }).join("");
   $("catChips").innerHTML = Object.keys(CATS).filter((k) => catN[k]).map((k) =>
     `<label class="chip-toggle"><input type="checkbox" id="cat-${k}" value="${k}" ${state.cat.has(k) ? "checked" : ""}><span>${CATS[k]} <small>${catN[k]}</small></span></label>`).join("");
@@ -1744,7 +1744,7 @@ function buildControls() {
   for (const id of ["uf", "ptype", "dmin", "hideEnded", "onlyReview", "sort", "pmin", "pmax"]) $(id).addEventListener("change", rerender);
   $("srcChips").addEventListener("change", rerender);
   $("srcSearch").addEventListener("input", () => {
-    const q = norm($("srcSearch").value.trim());
+    const q = fold($("srcSearch").value.trim());
     document.querySelectorAll("#srcChips label").forEach((el) => {
       el.hidden = !!(q && !(el.dataset.srcName || "").includes(q));
     });
