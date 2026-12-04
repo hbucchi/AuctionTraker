@@ -689,6 +689,36 @@ nav.sections .tab[aria-selected="true"] { border-bottom-color: var(--crimson); }
 .lot:hover { border-color: #c4c4bf; }
 .lot.open { border-color: #c4c4bf; box-shadow: inset 0 3px 0 var(--crimson); }
 .lot-row { padding: 22px 0 20px; }
+
+/* evident, button-first filter panel */
+.filters {
+  background: var(--surface); border: 1px solid var(--card-line); border-radius: 6px;
+  padding: 12px 14px; box-shadow: 0 2px 8px rgba(0, 0, 0, .05);
+}
+.filters summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 10px 12px; border: 1px solid #c7c7c7; border-radius: 5px;
+  background: var(--bg); color: var(--ink); font: 700 13px/1.2 var(--font-body);
+  letter-spacing: .04em; text-transform: uppercase; cursor: pointer;
+  transition: border-color .15s, background .15s;
+}
+.filters summary:hover { border-color: var(--ink); background: #eaeae6; }
+.filters summary:focus-visible { outline: 2px solid var(--crimson); outline-offset: 2px; }
+.filters summary .sum-l { display: inline-flex; align-items: center; gap: 8px; }
+.filters summary .sum-chev { transition: transform .15s; }
+.filters[open] summary .sum-chev { transform: rotate(180deg); }
+.filters[open] summary { margin-bottom: 14px; }
+.filter-body { padding: 2px 2px 4px; gap: 16px; }
+.chip-toggle { cursor: pointer; }
+.chip-toggle span {
+  border-radius: 6px; border: 1px solid #bdbdb8; background: var(--surface);
+  padding: 6px 11px; font-weight: 500; box-shadow: 0 1px 1px rgba(0, 0, 0, .05);
+  transition: border-color .12s, background .12s, transform .08s;
+}
+.chip-toggle:hover span { border-color: var(--ink); background: var(--bg); }
+.chip-toggle:active span { transform: translateY(1px); }
+.chip-toggle input:checked + span { background: var(--ink); border-color: var(--ink); color: #fff; box-shadow: none; }
+.filters-toggle-btn { display: inline-flex; align-items: center; gap: 6px; }
 .ficha { margin: 0 -24px; padding: 22px 24px 28px; background: #fafaf8; border-top: 1px solid var(--card-line); border-radius: 0 0 4px 4px; }
 @media (min-width: 761px) { .lot-row.has-img + .ficha { padding-left: 248px; } }
 @media (max-width: 760px) {
@@ -736,7 +766,10 @@ nav.sections .tab[aria-selected="true"] { border-bottom-color: var(--crimson); }
 
 <div class="page" id="lotsView" hidden>
   <details class="filters" id="filters" open>
-    <summary>Filtros <span class="count" id="activeCount"></span></summary>
+    <summary>
+      <span class="sum-l"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" stroke-linecap="round"/></svg>Filtros <span class="count" id="activeCount"></span></span>
+      <svg class="sum-chev" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </summary>
     <div class="filter-body">
       <div class="field">
         <label for="q">Buscar</label>
@@ -784,8 +817,8 @@ nav.sections .tab[aria-selected="true"] { border-bottom-color: var(--crimson); }
       <label class="check"><input type="checkbox" id="hideEnded" checked> Ocultar encerrados</label>
       <label class="check"><input type="checkbox" id="onlyReview"> Só imóveis em análise</label>
       <div class="row2">
-        <button class="link-btn" id="reset" type="button">Limpar filtros</button>
-        <button class="link-btn" id="saveAsStrategy" type="button" style="justify-self:end">Salvar como estratégia</button>
+        <button class="btn btn-sm" id="reset" type="button">Limpar filtros</button>
+        <button class="btn btn-primary btn-sm" id="saveAsStrategy" type="button">Salvar estratégia</button>
       </div>
     </div>
   </details>
@@ -794,6 +827,10 @@ nav.sections .tab[aria-selected="true"] { border-bottom-color: var(--crimson); }
     <div class="banner" id="stBanner" hidden></div>
     <p class="estimate-note">Valor, ROE e chance de lucro são <b>estimativas</b> de um modelo com dados públicos, não laudos nem recomendação de investimento. Abra a ficha (▾) para ver custos e premissas.</p>
     <div class="toolbar">
+      <button class="btn btn-sm filters-toggle-btn" id="toggleFiltersBtn" type="button" aria-controls="filters" aria-expanded="true">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" stroke-linecap="round"/></svg>
+        Filtros
+      </button>
       <span class="result-count" id="resultCount"></span>
       <span class="spacer"></span>
       <div class="seg" role="radiogroup" aria-label="Visualização">
@@ -1693,6 +1730,14 @@ function buildControls() {
   if (controlsWired) return;  // listeners added twice would toggle every sheet open and shut again
   controlsWired = true;
   const rerender = () => { shown = PAGE; render(); persistFilters(); };
+  $("toggleFiltersBtn").addEventListener("click", () => {
+    const f = $("filters");
+    f.open = !f.open;
+    if (f.open) f.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  });
+  $("filters").addEventListener("toggle", () => {
+    $("toggleFiltersBtn").setAttribute("aria-expanded", String($("filters").open));
+  });
   $("saveAsStrategy").addEventListener("click", () => openEditor(strategyFromFilters(), true));
   let timer;
   $("q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(rerender, 150); });
