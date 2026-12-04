@@ -6,7 +6,7 @@
 
 const normText = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
-export const similarKey = (x) => [normText(x.title), normText(x.city), x.uf || "", x.area ? Math.round(x.area) : ""].join("|");
+export const similarKey = (x) => x.dk || [normText(x.title), normText(x.city), x.uf || "", x.area ? Math.round(x.area) : ""].join("|");
 
 // rows must already be sorted; returns [{ key, lead, more: [...] }] in that order.
 export function groupSimilar(rows) {

@@ -85,6 +85,7 @@ class Listing:
     price_to_valuation_pct: float | None = None  # current_price / valuation mid * 100
 
     # --- extras -------------------------------------------------------
+    dedupe_key: str | None = None          # canonical cross-site property key
     image_url: str | None = None
     bids_count: int | None = None
     extra: dict[str, Any] = field(default_factory=dict)   # site-specific leftovers

@@ -24,6 +24,7 @@ from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .dedupe import deduplicate_listings
 from .enrich import enrich
 from .valuation import valuate_all
 from .health import SiteReport, assess
@@ -44,11 +45,28 @@ def _previous_counts(data_dir: Path) -> dict[str, int]:
         return {}
 
 
+def _apply_shard(names: list[str], shard: str | None) -> list[str]:
+    if not shard:
+        return names
+    parts = shard.split("/")
+    if len(parts) != 2 or not all(p.isdigit() for p in parts):
+        raise ValueError(f"invalid --shard {shard!r}: expected I/N (1-based)")
+    idx, total = int(parts[0]), int(parts[1])
+    if idx < 1 or idx > total:
+        raise ValueError(f"invalid --shard {shard!r}: I must be in 1..N")
+    return [n for i, n in enumerate(names) if i % total == (idx - 1)]
+
+
 def cmd_scrape(args: argparse.Namespace) -> int:
     names = args.sites or list(REGISTRY)
     unknown = [n for n in names if n not in REGISTRY]
     if unknown:
         print(f"unknown site(s): {', '.join(unknown)}. Try: {', '.join(REGISTRY)}", file=sys.stderr)
+        return 2
+    try:
+        names = _apply_shard(names, getattr(args, "shard", None))
+    except ValueError as e:
+        print(str(e), file=sys.stderr)
         return 2
 
     data_dir = Path(args.out)
@@ -90,15 +108,27 @@ def cmd_scrape(args: argparse.Namespace) -> int:
             rep.reasons.append("site blocks this server (listed in SCRAPE_KNOWN_BLOCKED); run from another machine to collect it")
         reports.append(rep)
         results.append((name, listings, rep))
-        print(f"{rep.status:4} {name:9} {rep.count:6} listings  {rep.seconds:6.1f}s  {'; '.join(rep.reasons)}")
+        print(f"{rep.status:4} {name:18} {rep.count:6} listings  {rep.seconds:6.1f}s  {'; '.join(rep.reasons)}")
+
+    # Cross-site property deduplication before valuation & upload: keeps the
+    # richest listing per canonical property key and records alternate sources
+    # in extra["also_on"].
+    all_listings = [x for _, listings, _ in results for x in listings]
+    deduped_all, removed_dups = deduplicate_listings(all_listings)
+    if removed_dups:
+        print(f"dedupe: removed {removed_dups} cross-site duplicates ({len(deduped_all)} unique listings)")
+    by_source: dict[str, list] = {name: [] for name, _, _ in results}
+    for x in deduped_all:
+        by_source.setdefault(x.source, []).append(x)
+    results = [(name, by_source.get(name, []), rep) for name, _, rep in results]
 
     # Valuation compares listings across all sites (auction comparables), so
     # it runs once everything is scraped, before anything is written.
-    valuate_all([x for _, listings, _ in results for x in listings])
+    valuate_all(deduped_all)
     if fs is not None:
         from . import geocode
 
-        g = geocode.apply([x for _, listings, _ in results for x in listings], fs.db)
+        g = geocode.apply(deduped_all, fs.db)
         if g["new"] or g["cached"]:
             print(f"geocoding: {g['new']} new lookups, {g['cached']} cached, {g['precise']} street-level pins")
     for name, listings, rep in results:
@@ -111,6 +141,8 @@ def cmd_scrape(args: argparse.Namespace) -> int:
     summary = {
         "run_id": run_id,
         "max_pages": args.max_pages,
+        "shard": getattr(args, "shard", None),
+        "deduped_removed": removed_dups,
         "sites": [asdict(r) for r in reports],
     }
     text = json.dumps(summary, ensure_ascii=False, indent=2)
@@ -183,6 +215,8 @@ def main(argv: list[str] | None = None) -> int:
     sp.add_argument("--project", default="auctiontraker", help="Firebase project id")
     sp.add_argument("--known-blocked", default=os.environ.get("SCRAPE_KNOWN_BLOCKED", ""),
                     help="comma-separated sites known to block this machine: reported as BLOCKED, not FAIL")
+    sp.add_argument("--shard", default=None,
+                    help="run only shard I/N (1-based) of the selected sites, e.g. 1/6")
     ap_al = sub.add_parser("alerts", help="email users about listings that newly match their strategies")
     ap_al.add_argument("--project", default="auctiontraker", help="Firebase project id")
     pp = sub.add_parser("portfolio", help="value users' own properties and count interested users")

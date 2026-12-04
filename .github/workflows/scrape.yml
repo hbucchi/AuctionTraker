@@ -1,4 +1,4 @@
-# Runs the scrapers every day and uploads the results to Firestore.
+# Runs the scrapers every day in parallel shards and uploads results to Firestore.
 #
 # Needs one repository secret (Settings > Secrets and variables > Actions):
 #   FIREBASE_SERVICE_ACCOUNT  = the full contents of the service-account JSON key
@@ -20,17 +20,35 @@ concurrency:
 
 # Two optional repository variables (Settings > Secrets and variables > Actions > Variables):
 #   SCRAPE_RUNNER          label of a self-hosted runner (e.g. a small machine in Brazil)
-#                          to run on instead of GitHub's servers, which Superbid and
-#                          Picelli refuse. Unset = ubuntu-latest.
+#                          to run on instead of GitHub's servers. Unset = ubuntu-latest.
 #   SCRAPE_KNOWN_BLOCKED   sites expected to refuse this runner: reported as BLOCKED
-#                          instead of failing the run. Default "superbid,picelli";
+#                          instead of failing the run. Default "picelli";
 #                          set it to "none" on a runner that reaches every site.
 # A red run therefore means something new broke.
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Offline tests
+        run: python -m pytest -q
+
   scrape:
+    needs: test
     runs-on: ${{ vars.SCRAPE_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@v4
 
@@ -42,10 +60,9 @@ jobs:
       - name: Install dependencies
         run: |
           pip install -r requirements.txt
-          python -m playwright install --with-deps chromium
-
-      - name: Offline tests
-        run: python -m pytest -q
+          if python3 -c "from auction_tracker.scrapers import REGISTRY; s=sorted(REGISTRY); print('picelli' in s[${{ matrix.shard }}-1::8])" | grep -q True; then
+            python -m playwright install --with-deps chromium
+          fi
 
       - name: Write service-account credentials
         id: creds
@@ -55,15 +72,49 @@ jobs:
           python3 scripts/write_credentials.py "$RUNNER_TEMP/sa.json"
           echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/sa.json" >> "$GITHUB_ENV"
 
-      - name: Scrape and upload to Firestore
+      - name: Scrape shard ${{ matrix.shard }}/8 and upload to Firestore
         env:
-          SCRAPE_KNOWN_BLOCKED: ${{ vars.SCRAPE_KNOWN_BLOCKED || 'superbid,picelli' }}
-          # optional: street-level map pins (server key restricted to the Geocoding API)
+          SCRAPE_KNOWN_BLOCKED: ${{ vars.SCRAPE_KNOWN_BLOCKED || 'picelli' }}
           GOOGLE_GEOCODING_KEY: ${{ secrets.GOOGLE_GEOCODING_KEY }}
-        run: python -m auction_tracker scrape --firestore --project auctiontraker
+        run: python -m auction_tracker scrape --shard ${{ matrix.shard }}/8 --firestore --project auctiontraker
 
-      # Runs even if one site failed: the others' new listings still count.
-      # Emails need the RESEND_API_KEY secret; without it alerts show only in the app.
+      - name: Keep the shard run report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scrape-report-shard-${{ matrix.shard }}
+          path: data/latest_report.json
+          retention-days: 30
+
+      - name: Remove credentials
+        if: always()
+        run: rm -f "$RUNNER_TEMP/sa.json"
+
+  finalize:
+    needs: scrape
+    if: always() && (needs.scrape.result == 'success' || needs.scrape.result == 'failure')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Write service-account credentials
+        id: creds
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          python3 scripts/write_credentials.py "$RUNNER_TEMP/sa.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/sa.json" >> "$GITHUB_ENV"
+
+      # Runs even if one shard failed: the other shards' new listings still count.
       - name: Strategy alerts
         if: always() && steps.creds.outcome == 'success'
         env:
@@ -74,14 +125,6 @@ jobs:
       - name: Value users' portfolios
         if: always() && steps.creds.outcome == 'success'
         run: python -m auction_tracker portfolio --project auctiontraker
-
-      - name: Keep the run report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: scrape-report
-          path: data/latest_report.json
-          retention-days: 30
 
       - name: Remove credentials
         if: always()
