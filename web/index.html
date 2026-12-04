@@ -723,6 +723,31 @@ nav.sections .tab[aria-selected="true"] { border-bottom-color: var(--crimson); }
 .chip-toggle:active span { transform: translateY(1px); }
 .chip-toggle input:checked + span { background: var(--ink); border-color: var(--ink); color: #fff; box-shadow: none; }
 .filters-toggle-btn { display: inline-flex; align-items: center; gap: 6px; }
+.suggest-wrap { position: relative; }
+.suggest-list {
+  position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 40;
+  background: var(--surface); border: 1px solid #bdbdb8; border-radius: 6px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .12); max-height: 240px; overflow-y: auto;
+  display: grid; padding: 4px;
+}
+.suggest-list[hidden] { display: none; }
+.suggest-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  width: 100%; text-align: left; background: transparent; border: 0; border-radius: 4px;
+  padding: 7px 10px; font: 500 13px/1.25 var(--font-body); color: var(--ink); cursor: pointer;
+}
+.suggest-item:hover, .suggest-item:focus-visible { background: var(--bg); outline: none; }
+.suggest-item small { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.adv-btn {
+  display: flex; align-items: center; justify-content: space-between; width: 100%;
+  padding: 9px 12px; background: var(--bg); border: 1px solid #c7c7c7; border-radius: 5px;
+  font: 600 13px/1.2 var(--font-body); color: var(--ink); cursor: pointer;
+}
+.adv-btn:hover { border-color: var(--ink); background: #eaeae6; }
+.adv-btn .adv-chev { transition: transform .15s; }
+.adv-btn[aria-expanded="true"] .adv-chev { transform: rotate(180deg); }
+.adv-body { display: grid; gap: 16px; padding-top: 12px; border-top: 1px solid var(--card-line); }
+.adv-body[hidden] { display: none; }
 .ficha { margin: 0 -24px; padding: 22px 24px 28px; background: #fafaf8; border-top: 1px solid var(--card-line); border-radius: 0 0 4px 4px; }
 @media (min-width: 761px) { .lot-row.has-img + .ficha { padding-left: 248px; } }
 @media (max-width: 760px) {
@@ -775,18 +800,10 @@ nav.sections .tab[aria-selected="true"] { border-bottom-color: var(--crimson); }
       <svg class="sum-chev" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </summary>
     <div class="filter-body">
-      <div class="field">
-        <label for="q">Buscar</label>
-        <input class="input" id="q" type="search" placeholder="bairro, cidade, rua, comitente…" autocomplete="off">
-      </div>
-      <div class="field">
-        <label for="srcSearch">Leiloeiro / Site <span class="count" id="srcCount"></span></label>
-        <input class="input" id="srcSearch" type="search" placeholder="Filtrar leiloeiro…" autocomplete="off" style="margin-bottom:6px">
-        <div class="chips" id="srcChips" style="max-height:200px;overflow-y:auto;padding-right:4px"></div>
-      </div>
-      <div class="field">
-        <span class="label">Categoria</span>
-        <div class="chips" id="catChips"></div>
+      <div class="field suggest-wrap">
+        <label for="q">Cidade, região ou busca</label>
+        <input class="input" id="q" type="search" placeholder="Ex: São Paulo, Curitiba, Sudeste…" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="citySuggest" aria-expanded="false">
+        <div class="suggest-list" id="citySuggest" role="listbox" hidden></div>
       </div>
       <div class="row2">
         <div class="field">
@@ -798,28 +815,43 @@ nav.sections .tab[aria-selected="true"] { border-bottom-color: var(--crimson); }
           <select class="input" id="ptype"><option value="">Todos</option></select>
         </div>
       </div>
-      <div class="row2">
-        <div class="field">
-          <label for="pmin">Preço mín. (R$)</label>
-          <input class="input" id="pmin" type="number" inputmode="numeric" min="0" step="10000" placeholder="0">
-        </div>
-        <div class="field">
-          <label for="pmax">Preço máx. (R$)</label>
-          <input class="input" id="pmax" type="number" inputmode="numeric" min="0" step="10000" placeholder="sem limite">
-        </div>
-      </div>
       <div class="field">
-        <label for="dmin">Desconto mínimo</label>
-        <select class="input" id="dmin">
-          <option value="">Qualquer</option>
-          <option value="20">20% ou mais</option>
-          <option value="30">30% ou mais</option>
-          <option value="40">40% ou mais</option>
-          <option value="50">50% ou mais</option>
-        </select>
+        <label for="pmax">Preço máx. (R$)</label>
+        <input class="input" id="pmax" type="number" inputmode="numeric" min="0" step="10000" placeholder="sem limite">
       </div>
-      <label class="check"><input type="checkbox" id="hideEnded" checked> Ocultar encerrados</label>
-      <label class="check"><input type="checkbox" id="onlyReview"> Só imóveis em análise</label>
+      <button class="adv-btn" id="advFiltersBtn" type="button" aria-controls="advFilters" aria-expanded="false">
+        <span>Filtros avançados <span class="count" id="advCount"></span></span>
+        <svg class="adv-chev" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <div class="adv-body" id="advFilters" hidden>
+        <div class="field">
+          <label for="srcSearch">Leiloeiro / Site <span class="count" id="srcCount"></span></label>
+          <input class="input" id="srcSearch" type="search" placeholder="Filtrar leiloeiro…" autocomplete="off" style="margin-bottom:6px">
+          <div class="chips" id="srcChips" style="max-height:200px;overflow-y:auto;padding-right:4px"></div>
+        </div>
+        <div class="field">
+          <span class="label">Categoria</span>
+          <div class="chips" id="catChips"></div>
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label for="pmin">Preço mín. (R$)</label>
+            <input class="input" id="pmin" type="number" inputmode="numeric" min="0" step="10000" placeholder="0">
+          </div>
+          <div class="field">
+            <label for="dmin">Desconto mín.</label>
+            <select class="input" id="dmin">
+              <option value="">Qualquer</option>
+              <option value="20">20%+</option>
+              <option value="30">30%+</option>
+              <option value="40">40%+</option>
+              <option value="50">50%+</option>
+            </select>
+          </div>
+        </div>
+        <label class="check"><input type="checkbox" id="hideEnded" checked> Ocultar encerrados</label>
+        <label class="check"><input type="checkbox" id="onlyReview"> Só imóveis em análise</label>
+      </div>
       <div class="row2">
         <button class="btn btn-sm" id="reset" type="button">Limpar filtros</button>
         <button class="btn btn-primary btn-sm" id="saveAsStrategy" type="button">Salvar estratégia</button>
@@ -975,6 +1007,28 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const safeUrl = (u) => (typeof u === "string" && /^https:\/\//.test(u) ? u : "#");
 const fold = (s) => String(s ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+const normGeo = (s) => fold(s).replace(/[^\p{L}\p{N}\s]+/gu, " ").replace(/\s+/g, " ").trim();
+const UF_NAMES = {
+  AC: "Acre", AL: "Alagoas", AP: "Amapá", AM: "Amazonas", BA: "Bahia", CE: "Ceará",
+  DF: "Distrito Federal", ES: "Espírito Santo", GO: "Goiás", MA: "Maranhão",
+  MT: "Mato Grosso", MS: "Mato Grosso do Sul", MG: "Minas Gerais", PA: "Pará",
+  PB: "Paraíba", PR: "Paraná", PE: "Pernambuco", PI: "Piauí", RJ: "Rio de Janeiro",
+  RN: "Rio Grande do Norte", RS: "Rio Grande do Sul", RO: "Rondônia", RR: "Roraima",
+  SC: "Santa Catarina", SP: "São Paulo", SE: "Sergipe", TO: "Tocantins",
+};
+const UF_REGION = {
+  AC: "Norte", AP: "Norte", AM: "Norte", PA: "Norte", RO: "Norte", RR: "Norte", TO: "Norte",
+  AL: "Nordeste", BA: "Nordeste", CE: "Nordeste", MA: "Nordeste", PB: "Nordeste", PE: "Nordeste", PI: "Nordeste", RN: "Nordeste", SE: "Nordeste",
+  DF: "Centro-Oeste", GO: "Centro-Oeste", MT: "Centro-Oeste", MS: "Centro-Oeste",
+  ES: "Sudeste", MG: "Sudeste", RJ: "Sudeste", SP: "Sudeste",
+  PR: "Sul", RS: "Sul", SC: "Sul",
+};
+function makeGeoRegex(raw) {
+  const clean = normGeo(raw);
+  if (!clean) return null;
+  const tokens = clean.split(" ").filter(Boolean).map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  return new RegExp(tokens.map((t) => `(?=.*${t})`).join(""), "i");
+}
 
 let SPEC = null;
 let VMETA = null;               // valuation methods, measured accuracy (web/valuation-meta.json)
@@ -1008,16 +1062,17 @@ function enrich(x) {
     disc = 100 * (1 - x.price / rounds[0].v);
     discBasis = "vs 1ª praça";
   }
-  const hay = [x.title, x.city, x.uf, x.hood, x.seller, x.type, SITES[x.src]].join(" ");
+  const hay = [x.title, x.city, x.uf, UF_NAMES[x.uf], UF_REGION[x.uf], x.hood, x.seller, x.type, SITES[x.src]].join(" ");
   return { ...x, rounds, nextT: nd == null ? NaN : nd * 1000, endT, ended, proposals,
-           disc: disc == null ? null : Math.round(disc), discBasis, hay: fold(hay) };
+           disc: disc == null ? null : Math.round(disc), discBasis, hay: normGeo(hay) };
 }
 
 /* ---------- quick filters (sidebar) ---------- */
-const state = { q: "", src: new Set(), cat: new Set(["imovel"]), uf: "", ptype: "", pmin: null, pmax: null, dmin: null, hideEnded: true, onlyReview: false, sort: "roe" };
+const state = { q: "", qRegex: null, src: new Set(), cat: new Set(["imovel"]), uf: "", ptype: "", pmin: null, pmax: null, dmin: null, hideEnded: true, onlyReview: false, sort: "roe" };
 
 function readControls() {
-  state.q = fold($("q").value.trim());
+  state.q = normGeo($("q").value);
+  state.qRegex = makeGeoRegex(state.q);
   state.uf = $("uf").value;
   state.ptype = $("ptype").value;
   state.pmin = $("pmin").value ? Number($("pmin").value) : null;
@@ -1028,6 +1083,8 @@ function readControls() {
   state.sort = SORTS[$("sort").value] ? $("sort").value : "roe";
   state.src = new Set([...document.querySelectorAll("#srcChips input:checked")].map((i) => i.value));
   state.cat = new Set([...document.querySelectorAll("#catChips input:checked")].map((i) => i.value));
+  const advN = (state.src.size ? 1 : 0) + (state.pmin != null ? 1 : 0) + (state.dmin != null ? 1 : 0) + (!state.hideEnded ? 1 : 0) + (state.onlyReview ? 1 : 0);
+  if ($("advCount")) $("advCount").textContent = advN ? `(${advN})` : "";
 }
 
 function quickMatch(x) {
@@ -1040,7 +1097,7 @@ function quickMatch(x) {
   if (state.dmin != null && !(x.disc >= state.dmin)) return false;
   if (state.hideEnded && x.ended) return false;
   if (state.onlyReview && !USER.checklists[ckKey(x.id)]) return false;
-  if (state.q && !state.q.split(/\s+/).every((w) => x.hay.includes(w))) return false;
+  if (state.qRegex && !state.qRegex.test(x.hay)) return false;
   return true;
 }
 
@@ -1808,8 +1865,57 @@ function strategyFromFilters() {
   return st;
 }
 
+let GEO_OPTIONS = [];
+function buildGeoOptions() {
+  const cities = new Map(), ufs = new Map(), regs = new Map();
+  for (const x of ALL) {
+    if (x.city && x.uf) {
+      const k = `${normGeo(x.city)}|${x.uf}`;
+      const cur = cities.get(k);
+      if (cur) cur.n++;
+      else cities.set(k, { label: `${x.city} / ${x.uf}`, value: x.city, uf: x.uf, key: normGeo(`${x.city} ${x.uf} ${UF_NAMES[x.uf] || ""}`), n: 1, kind: "cidade" });
+    }
+    if (x.uf && UF_NAMES[x.uf]) {
+      const cur = ufs.get(x.uf);
+      if (cur) cur.n++;
+      else ufs.set(x.uf, { label: `${UF_NAMES[x.uf]} (${x.uf})`, value: "", uf: x.uf, key: normGeo(`${UF_NAMES[x.uf]} ${x.uf}`), n: 1, kind: "estado" });
+      const reg = UF_REGION[x.uf];
+      if (reg) {
+        const rc = regs.get(reg);
+        if (rc) rc.n++;
+        else regs.set(reg, { label: `Região ${reg}`, value: reg, uf: "", key: normGeo(`regiao ${reg}`), n: 1, kind: "região" });
+      }
+    }
+  }
+  GEO_OPTIONS = [
+    ...[...cities.values()].sort((a, b) => b.n - a.n),
+    ...[...ufs.values()].sort((a, b) => b.n - a.n),
+    ...[...regs.values()].sort((a, b) => b.n - a.n),
+  ];
+}
+
+function renderCitySuggest() {
+  const box = $("citySuggest"), inp = $("q");
+  const raw = inp.value.trim();
+  const rx = makeGeoRegex(raw);
+  if (!rx || !GEO_OPTIONS.length) {
+    box.hidden = true; inp.setAttribute("aria-expanded", "false"); return;
+  }
+  const hits = GEO_OPTIONS.filter((o) => rx.test(o.key)).slice(0, 10);
+  if (!hits.length) {
+    box.hidden = true; inp.setAttribute("aria-expanded", "false"); return;
+  }
+  box.innerHTML = hits.map((o, i) =>
+    `<button class="suggest-item" type="button" role="option" data-geo-i="${i}"><span>${esc(o.label)}</span><small>${o.n}</small></button>`
+  ).join("");
+  box._hits = hits;
+  box.hidden = false;
+  inp.setAttribute("aria-expanded", "true");
+}
+
 let controlsWired = false;
 function buildControls() {
+  buildGeoOptions();
   const count = (key) => ALL.reduce((m, x) => (m[x[key]] = (m[x[key]] || 0) + 1, m), {});
   const srcN = count("src"), catN = count("cat");
   const srcKeys = Object.keys(srcN).sort((a, b) => (srcN[b] || 0) - (srcN[a] || 0));
@@ -1836,9 +1942,40 @@ function buildControls() {
   $("filters").addEventListener("toggle", () => {
     $("toggleFiltersBtn").setAttribute("aria-expanded", String($("filters").open));
   });
+  $("advFiltersBtn").addEventListener("click", () => {
+    const body = $("advFilters");
+    const open = body.hidden;
+    body.hidden = !open;
+    $("advFiltersBtn").setAttribute("aria-expanded", String(open));
+  });
   $("saveAsStrategy").addEventListener("click", () => openEditor(strategyFromFilters(), true));
   let timer;
-  $("q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(rerender, 150); });
+  $("q").addEventListener("input", () => {
+    renderCitySuggest();
+    clearTimeout(timer);
+    timer = setTimeout(rerender, 150);
+  });
+  $("q").addEventListener("focus", renderCitySuggest);
+  $("q").addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { $("citySuggest").hidden = true; $("q").setAttribute("aria-expanded", "false"); }
+  });
+  $("citySuggest").addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-geo-i]");
+    if (!btn) return;
+    const opt = ($("citySuggest")._hits || [])[Number(btn.dataset.geoI)];
+    if (!opt) return;
+    $("q").value = opt.value;
+    if (opt.uf) $("uf").value = opt.uf;
+    $("citySuggest").hidden = true;
+    $("q").setAttribute("aria-expanded", "false");
+    rerender();
+  });
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest(".suggest-wrap")) {
+      $("citySuggest").hidden = true;
+      $("q").setAttribute("aria-expanded", "false");
+    }
+  });
   for (const id of ["uf", "ptype", "dmin", "hideEnded", "onlyReview", "sort", "pmin", "pmax"]) $(id).addEventListener("change", rerender);
   $("srcChips").addEventListener("change", rerender);
   $("srcSearch").addEventListener("input", () => {
